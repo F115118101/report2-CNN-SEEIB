@@ -1,0 +1,130 @@
+/* Learning Lab：點擊投影片上有 ⓘ 的卡片後，右側抽屜顯示的延伸教材。
+   每個主題：{ title, explain: HTML, widget?: (el) => void, source: HTML } */
+(function () {
+  const { TOTAL, TEST_N, BLOCKS, seParams } = window.PAPER;
+  const link = (u, t, s) => `<a class="source-link" href="${u}" target="_blank" rel="noopener">${t}<small>${s}</small></a>`;
+  const THIS = (s) => link('https://doi.org/10.3389/frai.2025.1640549', 'Karthikeyan et al., 2025（本篇論文）', s);
+  const SENET = link('https://arxiv.org/abs/1709.01507', 'Hu et al., Squeeze-and-Excitation Networks', 'SE 注意力的原始論文，CVPR 2018');
+  const num = (n) => Math.round(n).toLocaleString('en-US');
+
+  function slider(el, label, min, max, val, step = 1, fmt = (v) => v) {
+    el.insertAdjacentHTML('beforeend', `<label>${label}：<span class="value"></span></label><input type="range" min="${min}" max="${max}" step="${step}" value="${val}" aria-label="${label}">`);
+    const inp = el.lastElementChild, out = inp.previousElementSibling.querySelector('.value');
+    const sync = () => { out.textContent = fmt(+inp.value); };
+    sync(); inp.addEventListener('input', sync);
+    return { inp, get: () => +inp.value };
+  }
+  /** 建一個「拉桿 → 結果列」的小工具 */
+  function calc(el, defs, result) {
+    const w = document.createElement('div'); w.className = 'widget'; el.appendChild(w);
+    const s = defs.map((d) => slider(w, ...d));
+    const out = document.createElement('div'); out.style.marginTop = '14px'; w.appendChild(out);
+    const draw = () => { out.innerHTML = result(...s.map((x) => x.get())).map(([a, b]) => `<div class="metric-result"><span>${a}</span><b>${b}</b></div>`).join(''); };
+    s.forEach((x) => x.inp.addEventListener('input', draw)); draw();
+  }
+
+  window.LABS = {
+    conv: {
+      title: '瓶頸設計為什麼省參數？',
+      explain: `<p>一層卷積的參數量是：</p><div class="quote"><b>(k × k × 輸入通道 + 1) × 輸出通道</b></div>
+        <p>k 是卷積核大小，+1 是偏差（bias）。通道數越多，3×3 卷積就越貴。</p>
+        <p>所以先用 1×1 把通道壓少，讓 3×3 在比較少的通道上運算，最後再用 1×1 放大。</p>
+        <p>例子：第 4 段輸入 480、輸出 512。直接做一層 3×3 要約 221 萬個參數；用瓶頸設計，中間壓到 256，只要約 84 萬個。</p>`,
+      widget(el) {
+        calc(el, [['輸入通道', 32, 512, 480, 32], ['中間通道', 16, 512, 256, 16], ['輸出通道', 32, 512, 512, 32]], (a, m, b) => {
+          const d = (9 * a + 1) * b, n = (a + 1) * m + (9 * m + 1) * m + (m + 1) * b;
+          return [['直接一層 3×3', num(d)], ['1×1 → 3×3 → 1×1', num(n)], ['瓶頸 / 直接', (n / d * 100).toFixed(0) + '%']];
+        });
+      },
+      source: THIS('Sec. 3.1.3、Table 2') + link('https://arxiv.org/abs/1512.03385', 'He et al., ResNet', '瓶頸設計與捷徑的來源，CVPR 2016')
+    },
+    residual: {
+      title: '捷徑為什麼有用？',
+      explain: `<p>反向傳播時，梯度要一層一層往前乘。如果每層都乘上小於 1 的數，傳到前面就幾乎變成 0，這就是<b>梯度消失</b>。</p>
+        <p>有捷徑時，輸出是：</p><div class="quote">y = F(x) + x<br>對 x 微分：dy/dx = F′(x) + <b>1</b></div>
+        <p>多出來的這個 1，讓梯度有一條不會被縮小的路可以走。</p>
+        <p><b>注意：</b>這篇的捷徑上有一個 1×1 卷積和 BatchNorm，用來讓通道數對齊，所以不是完全原封不動的 x。在 ResNet 裡，這種叫 projection shortcut（常稱 Conv Block），一般說的 Identity Block 捷徑上沒有卷積。</p>`,
+      widget(el) {
+        calc(el, [['層數', 1, 50, 20], ['每層的 F′(x)', .1, .9, .5, .1, (v) => v.toFixed(1)]], (n, g) => [['沒有捷徑：F′ 連乘', (g ** n).toExponential(2)], ['有捷徑：至少保留的那條路', '1']]);
+        el.insertAdjacentHTML('beforeend', '<p>這是簡化的例子，只用來說明連乘的效果。</p>');
+      },
+      source: link('https://arxiv.org/abs/1512.03385', 'He et al., ResNet', 'CVPR 2016') + THIS('Sec. 3.1.3、Fig. 1(c)')
+    },
+    se: {
+      title: 'SE 注意力在做什麼？',
+      explain: `<p>CNN 的每個<b>通道</b>可以想成一個特徵偵測器：有的找斑點，有的找葉脈，有的對背景有反應。</p>
+        <p>一般的 CNN 對所有通道一視同仁。SE 多加一個小網路，<b>看過整張圖之後</b>，幫每個通道打一個 0～1 的分數。</p>
+        <ul><li>同一個模型，遇到不同的照片會打出不同的分數。</li><li>它只決定「哪個通道重要」，不會決定「圖上哪個位置重要」。</li></ul>
+        <h3>為什麼可以用平均代表一個通道？</h3><p>平均值高，代表這個特徵在整張圖上反應強烈。雖然會失去位置資訊，但計算很便宜。</p>
+        <h3>投影片上的例子</h3><p>通道名稱（病斑、葉脈…）和權重是為了說明而設定的。真實網路的通道通常沒有這麼明確的意義。</p>`,
+      source: SENET + THIS('Sec. 3.2、Eq. 3–5、Fig. 1(b)')
+    },
+    sigmoid: {
+      title: '為什麼用 Sigmoid，不用 Softmax？',
+      explain: `<p>Sigmoid 把任何數字壓到 0～1：</p><div class="quote">σ(x) = 1 / (1 + e<sup>−x</sup>)</div>
+        <p>每個通道<b>各自獨立</b>打分，可以同時有好幾個通道都很重要。</p><p>Softmax 的總和固定是 1，通道之間會互相搶分數，不適合這裡。</p>
+        <h3>為什麼中間要壓縮成 c / r？</h3><p>減少參數，也讓網路學到通道之間的關係。</p>`,
+      widget(el) { calc(el, [['x', -6, 6, 1, .5]], (x) => [['σ(x)', (1 / (1 + Math.exp(-x))).toFixed(3)]]); },
+      source: SENET + THIS('Eq. 4')
+    },
+    ratio: {
+      title: '怎麼反推出 r = 16？',
+      explain: `<p>一個 SE 有兩層 FC，參數量（含偏差）是：</p><div class="quote">2 × c × (c / r) + c / r + c</div>
+        <p>第 1 個 Identity Block，c = 64：</p><ul><li>三個卷積、捷徑和 BatchNorm 共 15,296 個參數</li><li>論文寫 15,876，多出 <b>580</b></li><li>r = 16 時：2 × 64 × 4 + 4 + 64 = <b>580</b> ✓</li></ul>
+        <p>另外三個 Block 也都剛好對上。16 也是 SE 原始論文的預設值。</p>
+        <p><b>小發現：</b>Table 2 的標題寫「backbone（沒有 SE）」，但參數量其實已經包含 SE。</p>`,
+      widget(el) {
+        calc(el, [['r = 2 的幾次方', 1, 6, 4, 1, (v) => `${v}（r = ${2 ** v}）`]], (p) => {
+          const r = 2 ** p, se = BLOCKS.reduce((a, b) => a + seParams(b.c, r), 0), base = TOTAL - BLOCKS.reduce((a, b) => a + seParams(b.c, 16), 0);
+          return [['四個 SE 的參數', num(se)], ['整個模型', num(base + se)], ['SE 佔比', (se / (base + se) * 100).toFixed(2) + '%'], ['和論文 3,340,194', base + se === TOTAL ? '✓ 相同' : '✗ 不同']];
+        });
+      },
+      source: THIS('Table 2、Table 6') + SENET + '<div class="source-link">implementation/model.py<small>用 PyTorch 重建，逐層核對參數量</small></div>'
+    },
+    metrics: {
+      title: 'Precision、Recall、F1',
+      explain: `<ul><li><b>Precision</b>：模型說「有病」的，有多少真的有病？</li><li><b>Recall</b>：真的有病的，模型抓到多少？</li><li><b>F1</b>：兩者的調和平均，其中一個很低，F1 就會低。</li></ul>
+        <p>資料不平衡時，準確率可能會騙人。例如 100 張裡只有 5 張有病，全部猜「健康」也有 95% 準確率，但 Recall 是 0。</p>
+        <p>38 類的情況下，通常是每一類各算一次再平均。論文沒有說明它用哪一種平均方式。</p>`,
+      widget(el) {
+        calc(el, [['TP：有病，判有病', 0, 100, 90], ['FP：健康，判有病', 0, 100, 10], ['FN：有病，判健康', 0, 100, 20]], (tp, fp, fn) => {
+          const p = tp + fp ? tp / (tp + fp) : 0, r = tp + fn ? tp / (tp + fn) : 0;
+          return [['Precision', p.toFixed(3)], ['Recall', r.toFixed(3)], ['F1', (p + r ? 2 * p * r / (p + r) : 0).toFixed(3)]];
+        });
+      },
+      source: THIS('Eq. 7–10')
+    },
+    ce: {
+      title: 'Cross-Entropy 怎麼算？',
+      explain: `<p>y 是 one-hot：正確類別是 1，其他都是 0。所以加總後只剩下正確類別那一項：</p><div class="quote">單張照片的損失 = −log（模型給正確答案的機率）</div>
+        <p>機率越接近 1，損失越接近 0；機率越低，損失會快速變大。</p><p>論文的 Eq. 6 漏了負號，投影片上已經補上。</p>`,
+      widget(el) { calc(el, [['給正確答案的機率', .01, 1, .7, .01, (v) => v.toFixed(2)]], (p) => [['損失', Math.abs(Math.log(p)).toFixed(3)]]); },
+      source: THIS('Eq. 6')
+    },
+    ci: {
+      title: '信賴區間是什麼意思？',
+      explain: `<p>測試集只是所有葉片照片的一小部分。換一批照片，準確率會有一點點不同。95% 信賴區間就是用來表示這個不確定性。</p>
+        <p>這裡用 Wilson 方法，以約 ${num(TEST_N)} 張測試照片計算。測試張數是我們用 10% 估的。</p>
+        <p>嚴格比較兩個模型，應該看它們在<b>同一批照片</b>上各自錯在哪（例如 McNemar 檢定），但論文沒有提供逐張的預測結果。</p>`,
+      widget(el) {
+        calc(el, [['準確率（%）', 99, 99.99, 99.79, .01, (v) => v.toFixed(2)], ['測試張數', 500, 20000, TEST_N, 10, num]], (a, n) => {
+          const p = a / 100, z2 = 3.8415, d = 1 + z2 / n, c = (p + z2 / 2 / n) / d, h = Math.sqrt(z2 * (p * (1 - p) / n + z2 / 4 / n / n)) / d;
+          return [['約答錯', num((1 - p) * n) + ' 張'], ['95% 信賴區間', `${((c - h) * 100).toFixed(2)}%～${((c + h) * 100).toFixed(2)}%`]];
+        });
+      },
+      source: THIS('Table 5 的準確率') + '<div class="source-link">信賴區間是我們自己算的<small>論文沒有提供</small></div>'
+    },
+    gradcam: {
+      title: 'Grad-CAM 怎麼看？',
+      explain: `<p>Grad-CAM 用最後一層卷積的梯度，算出圖上哪些位置對這次判斷影響最大。</p><ul><li>紅色：影響大</li><li>藍色：影響小</li></ul>
+        <p>圖上的格子是 13 × 13，和第 4 段輸出的大小一樣。</p>
+        <h3>為什麼背景變紅要注意？</h3><p>如果模型靠背景判斷，換到田間拍的照片就可能失準。不過這裡只有一張例子，不能直接下結論。</p>`,
+      source: link('https://arxiv.org/abs/1610.02391', 'Selvaraju et al., Grad-CAM', 'ICCV 2017') + THIS('Fig. 15')
+    },
+    limits: {
+      title: '這篇論文的限制',
+      explain: `<ul><li><b>資料太乾淨：</b>論文自己也承認，PlantVillage 是實驗室環境，背景一致、光線理想。</li><li><b>沒有跨資料集測試：</b>馬鈴薯資料是重新訓練，不是拿 PlantVillage 訓練好的模型直接測。</li><li><b>沒有重複實驗：</b>看不出結果穩不穩定。</li><li><b>寫成 multi-label：</b>摘要寫 multi-label，但模型用 Softmax 選一類，實際上是 multi-class。</li><li><b>FPS 對不上：</b>64 ms 換算約 15.6 FPS，表上寫 16.5。</li></ul>`,
+      source: THIS('Sec. 4.9、Table 6、Abstract')
+    }
+  };
+})();
