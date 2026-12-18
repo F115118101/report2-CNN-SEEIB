@@ -1,7 +1,7 @@
 /* Learning Lab：點擊投影片上有 ⓘ 的卡片後，右側抽屜顯示的延伸教材。
    每個主題：{ title, explain: HTML, widget?: (el) => void, source: HTML } */
 (function () {
-  const { TOTAL, TEST_N, BLOCKS, seParams } = window.PAPER;
+  const { TEST_N } = window.PAPER;
   const link = (u, t, s) => `<a class="source-link" href="${u}" target="_blank" rel="noopener">${t}<small>${s}</small></a>`;
   const THIS = (s) => link('https://doi.org/10.3389/frai.2025.1640549', 'Karthikeyan et al., 2025（本篇論文）', s);
   const SENET = link('https://arxiv.org/abs/1709.01507', 'Hu et al., Squeeze-and-Excitation Networks', 'SE 注意力的原始論文，CVPR 2018');
@@ -67,20 +67,6 @@
       widget(el) { calc(el, [['x', -6, 6, 1, .5]], (x) => [['σ(x)', (1 / (1 + Math.exp(-x))).toFixed(3)]]); },
       source: SENET + THIS('Eq. 4')
     },
-    ratio: {
-      title: '怎麼反推出 r = 16？',
-      explain: `<p>一個 SE 有兩層 FC，參數量（含偏差）是：</p><div class="quote">2 × c × (c / r) + c / r + c</div>
-        <p>第 1 個 Identity Block，c = 64：</p><ul><li>三個卷積、捷徑和 BatchNorm 共 15,296 個參數</li><li>論文寫 15,876，多出 <b>580</b></li><li>r = 16 時：2 × 64 × 4 + 4 + 64 = <b>580</b> ✓</li></ul>
-        <p>另外三個 Block 也都剛好對上。16 也是 SE 原始論文的預設值。</p>
-        <p><b>小發現：</b>Table 2 的標題寫「backbone（沒有 SE）」，但參數量其實已經包含 SE。</p>`,
-      widget(el) {
-        calc(el, [['r = 2 的幾次方', 1, 6, 4, 1, (v) => `${v}（r = ${2 ** v}）`]], (p) => {
-          const r = 2 ** p, se = BLOCKS.reduce((a, b) => a + seParams(b.c, r), 0), base = TOTAL - BLOCKS.reduce((a, b) => a + seParams(b.c, 16), 0);
-          return [['四個 SE 的參數', num(se)], ['整個模型', num(base + se)], ['SE 佔比', (se / (base + se) * 100).toFixed(2) + '%'], ['和論文 3,340,194', base + se === TOTAL ? '✓ 相同' : '✗ 不同']];
-        });
-      },
-      source: THIS('Table 2、Table 6') + SENET + '<div class="source-link">implementation/model.py<small>用 PyTorch 重建，逐層核對參數量</small></div>'
-    },
     metrics: {
       title: 'Precision、Recall、F1',
       explain: `<ul><li><b>Precision</b>：模型說「有病」的，有多少真的有病？</li><li><b>Recall</b>：真的有病的，模型抓到多少？</li><li><b>F1</b>：兩者的調和平均，其中一個很低，F1 就會低。</li></ul>
@@ -93,13 +79,6 @@
         });
       },
       source: THIS('Eq. 7–10')
-    },
-    ce: {
-      title: 'Cross-Entropy 怎麼算？',
-      explain: `<p>y 是 one-hot：正確類別是 1，其他都是 0。所以加總後只剩下正確類別那一項：</p><div class="quote">單張照片的損失 = −log（模型給正確答案的機率）</div>
-        <p>機率越接近 1，損失越接近 0；機率越低，損失會快速變大。</p><p>論文的 Eq. 6 漏了負號，投影片上已經補上。</p>`,
-      widget(el) { calc(el, [['給正確答案的機率', .01, 1, .7, .01, (v) => v.toFixed(2)]], (p) => [['損失', Math.abs(Math.log(p)).toFixed(3)]]); },
-      source: THIS('Eq. 6')
     },
     ci: {
       title: '信賴區間是什麼意思？',

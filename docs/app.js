@@ -12,11 +12,56 @@
   function fit() { slideEl.style.transform = `scale(${frame.clientWidth / 1280})`; }
   new ResizeObserver(fit).observe(frame);
 
+  /* ---- 轉場：只有兩頁有同名方框（data-morph）時才播，其他直接切換 ----
+     移動中的方框也是 SVG rect，直接改位置、大小、圓角，所以框線和圓角隨時都和靜態頁一樣 */
+  const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
+  function boxes(root) {
+    const o = slideEl.getBoundingClientRect(), k = o.width / 1280, out = {};
+    root.querySelectorAll('[data-morph]').forEach((el) => {
+      const r = el.getBoundingClientRect(), c = getComputedStyle(el), svg = el instanceof SVGElement;
+      const line = svg ? (c.stroke === 'none' ? 0 : parseFloat(c.strokeWidth)) : parseFloat(c.borderTopWidth), e = svg ? 0 : line / 2; // HTML 的框線在裡面，SVG 的騎在邊上
+      const fill = svg ? c.fill : c.backgroundColor, rx = `${parseFloat(svg ? c.rx : c.borderTopLeftRadius) - e}px`;
+      out[el.dataset.morph] = { el, css: { x: `${(r.left - o.left) / k + e}px`, y: `${(r.top - o.top) / k + e}px`, width: `${r.width / k - 2 * e}px`, height: `${r.height / k - 2 * e}px`, rx, ry: rx,
+        fill, stroke: line ? (svg ? c.stroke : c.borderTopColor) : fill, strokeWidth: `${line}px` } };
+    });
+    return out;
+  }
+  function transition(leaving, from, to) {
+    const T = 500, SOFT = 'cubic-bezier(.37,0,.63,1)', still = '.slide-top-rule,.slide-section-label,.trail';
+    // 頂端色條、章節標籤和右上角導覽列每頁位置都一樣，不參與淡入淡出
+    const fresh = [...slideEl.children].filter((el) => !el.matches(still));
+    leaving.querySelectorAll(still).forEach((el) => el.remove());
+    const ghosts = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    ghosts.setAttribute('class', 'ghost'); ghosts.setAttribute('viewBox', '0 0 1280 720');
+    // 所有方框都畫在最底層：兩頁都有的會移動，只有一頁有的就和文字同時淡入或淡出
+    ['id', 'se'].forEach((k) => {
+      const a = from[k], b = to[k];
+      if (!a && !b) return;
+      const g = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+      Object.assign(g.style, (b || a).css); ghosts.append(g);
+      if (a && b) g.animate([a.css, b.css], { duration: T, easing: 'cubic-bezier(.3,0,.1,1)', fill: 'both' });
+      else g.animate({ opacity: b ? [0, 1] : [1, 0] }, { duration: T / 2, delay: b ? T / 2 : 0, easing: SOFT, fill: 'both' });
+      [a, b].forEach((m) => { if (m) m.el.style.visibility = 'hidden'; });
+    });
+    // 文字和其他內容都在方框上面，留在原地：前半段舊的淡出、後半段新的淡入，透明度走 U 形
+    slideEl.prepend(ghosts, leaving);
+    leaving.animate({ opacity: [1, 0] }, { duration: T / 2, easing: SOFT, fill: 'both' });
+    const show = fresh.map((el) => el.animate({ opacity: [0, 1] }, { duration: T / 2, delay: T / 2, easing: SOFT, fill: 'backwards' }));
+    Promise.all(show.map((a) => a.finished)).then(() => {
+      Object.values(to).forEach((b) => { b.el.style.visibility = ''; });
+      [leaving, ghosts].forEach((el) => el.remove());
+    }).catch(() => {});
+  }
+
   function go(n) {
     leaveFns.forEach((f) => { try { f(); } catch (e) { console.error(e); } });
     leaveFns = [];
     closeDrawer();
-    cur = Math.max(0, Math.min(total - 1, n));
+    const to = Math.max(0, Math.min(total - 1, n)), animate = slideEl.children.length > 0 && to !== cur && !calm.matches;
+    slideEl.querySelectorAll('.leaving,.ghost').forEach((x) => x.remove());
+    const from = animate ? boxes(slideEl) : {}, leaving = document.createElement('div');
+    if (animate) { leaving.className = 'leaving ' + (slides[cur].phase || ''); leaving.inert = true; leaving.append(...slideEl.childNodes); }
+    cur = to;
     const s = slides[cur];
     slideEl.innerHTML = '';
     slideEl.className = 'slide ' + (s.phase || '');
@@ -41,6 +86,7 @@
     $('progressTrack').setAttribute('aria-valuenow', cur + 1);
     history.replaceState(null, '', '#' + (cur + 1));
     fit();
+    if (animate) { const next = boxes(slideEl); if (Object.keys(next).some((k) => from[k])) transition(leaving, from, next); }
   }
 
   /* ---- Learning Lab ---- */
