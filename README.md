@@ -13,6 +13,7 @@
 | `CNN_SEEIB_論文介紹_第1-18頁_講稿與QA.pdf` | 這次報告的逐頁講稿、預期問題與措辭提醒 |
 | `docs/slides.js` | 18 頁投影片的內容（改文字從這裡改） |
 | `docs/labs.js` | Learning Lab 延伸教材 |
+| `docs/arch3d.html` | 3D 架構圖（three.js）：逐步看形狀、數字個數、參數量怎麼變，可自由飛行；需要網路載入 three.js |
 | `docs/assets/` | 論文原圖 |
 | `implementation/model.py` | 用 PyTorch 還原模型，逐層核對參數量（需要 PyTorch） |
 | `paper/paper.pdf` | 論文 PDF |

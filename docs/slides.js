@@ -57,7 +57,7 @@
     }).join('');
     add(body.parentElement, `<div class="trail">${pills}<span style="width:10px"></span>${steps}</div>`);
   };
-  window.PAPER = { MODELS, TEST_N, seDemo };
+  window.PAPER = { MODELS, TEST_N, seDemo, NAMES, T1, T2, SYM };
 
   const SRC = 'Karthikeyan et al., Frontiers in Artificial Intelligence 8:1640549 (2025)';
 
@@ -243,7 +243,7 @@
         const H = [110, 86, 112, 112]; let y = 219;
         rows.forEach(([c, n, desc, r], i) => {
           const val = Array.isArray(r) ? `<div style="display:grid;grid-template-columns:1fr 1fr;gap:2px 24px">${r.map((x) => `<span>${x}</span>`).join('')}</div>` : r;
-          add(body, `<div class="native-card" ${i === 3 ? 'data-lab="sigmoid"' : ''} style="${box(60, y, 1160, H[i])}padding:0 24px;display:grid;grid-template-columns:170px 230px 1fr;align-items:center"><b style="font-size:22px;color:${c}">${n}</b><span style="font-size:17px;color:#60708a">${desc}</span><div style="font-size:20px;line-height:1.7;font-variant-numeric:tabular-nums">${val}</div></div>`);
+          add(body, `<div class="native-card" ${i === 3 ? 'data-lab="sigmoid"' : i === 0 || i === 2 ? 'data-lab="fc"' : ''} style="${box(60, y, 1160, H[i])}padding:0 24px;display:grid;grid-template-columns:170px 230px 1fr;align-items:center"><b style="font-size:22px;color:${c}">${n}</b><span style="font-size:17px;color:#60708a">${desc}</span><div style="font-size:20px;line-height:1.7;font-variant-numeric:tabular-nums">${val}</div></div>`);
           y += H[i] + 11;
         });
       } },

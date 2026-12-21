@@ -1,0 +1,620 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CNN-SEEIB｜3D 架構：數字怎麼一路變成 38 類</title>
+<style>
+:root{font-family:"Microsoft JhengHei","Noto Sans TC",system-ui,sans-serif;color:#e6edf8;background:#0d1628;font-variant-numeric:tabular-nums}
+*{box-sizing:border-box}
+body{margin:0;height:100vh;overflow:hidden;display:grid;grid-template-columns:410px 1fr;grid-template-rows:1fr 138px}
+button{font:inherit;cursor:pointer}
+#panel{grid-row:1/3;overflow-y:auto;background:#111d33;border-right:1px solid #24365a;padding:18px 18px 28px}
+#app{position:relative;overflow:hidden}
+#app canvas,#labels{position:absolute;inset:0}
+#chart{position:relative;background:#0f1a2f;border-top:1px solid #24365a}
+#chart svg{display:block;width:100%;height:100%}
+.eyebrow{font-size:12px;letter-spacing:.14em;color:#7f95b8;font-weight:700}
+h1{font-size:22px;margin:4px 0 6px}
+.lead{margin:0 0 12px;color:#a9b9d3;font-size:14px;line-height:1.6}
+.bar{display:flex;gap:8px;margin-bottom:12px}
+.bar button{flex:1;background:#1a2a48;color:#dfe8f6;border:1px solid #2c4270;border-radius:8px;padding:7px 0;font-size:14px}
+.bar button:hover{background:#22365c}
+.bar button.on{background:#2c4a80;border-color:#4b6fb0}
+ol#steps{list-style:none;margin:0 0 14px;padding:0;display:grid;gap:3px}
+ol#steps li{display:flex;justify-content:space-between;gap:8px;padding:6px 10px;border-radius:7px;cursor:pointer;font-size:14px;color:#b8c7de;border:1px solid transparent}
+ol#steps li:hover{background:#18284a}
+ol#steps li.on{background:#1d3157;border-color:#3a5a93;color:#fff}
+ol#steps li i{font-style:normal;color:#7f95b8;font-size:13px}
+ol#steps li.on i{color:#cfe0ff}
+#detail{background:#0e182c;border:1px solid #24365a;border-radius:10px;padding:14px 14px 10px}
+#detail h2{font-size:18px;margin:0 0 10px}
+#detail p{margin:0 0 10px;font-size:14px;line-height:1.65;color:#c4d1e6}
+.eq{display:grid;grid-template-columns:78px 1fr;gap:6px;padding:6px 0;border-top:1px solid #1d2c4a;font-size:14px;line-height:1.55}
+.eq:first-of-type{border-top:0}
+.eq .k{color:#8ea3c4}
+.eq b{color:#fff}
+.eq small{display:block;color:#8ea3c4;font-size:12.5px}
+.row{padding:7px 8px;border-radius:7px;cursor:pointer;font-size:14px;line-height:1.5;border:1px solid transparent}
+.row:hover{background:#16264a}
+.row.on{background:#1b2f55;border-color:#3a5a93}
+.row .t{display:flex;justify-content:space-between;gap:8px}
+.row .t b{color:#fff}
+.row .t span{color:#9fb3d1;white-space:nowrap}
+.row .h{color:#9fb0c9;font-size:13px}
+.sum{margin-top:8px;padding:8px 10px;border-radius:7px;background:#142542;font-size:14px}
+.ok{color:#6fd39a;font-weight:700}
+.note{font-size:12.5px;color:#8ea3c4;margin-top:8px;line-height:1.6}
+.sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+#legend{position:absolute;right:12px;top:12px;background:rgba(14,24,44,.82);border:1px solid #24365a;border-radius:9px;padding:9px 12px;font-size:12.5px;line-height:1.75;pointer-events:none}
+#help{position:absolute;left:12px;bottom:10px;background:rgba(14,24,44,.82);border:1px solid #24365a;border-radius:9px;padding:7px 11px;font-size:12.5px;color:#a9b9d3;pointer-events:none}
+#help b{color:#e6edf8}
+#scale{position:absolute;left:12px;top:12px;background:rgba(14,24,44,.82);border:1px solid #24365a;border-radius:9px;padding:8px 11px;font-size:12.5px;color:#a9b9d3;line-height:1.6;pointer-events:none}
+#scale b{color:#e6edf8}
+#loading{position:absolute;inset:0;display:grid;place-items:center;color:#8ea3c4}
+.lbl{pointer-events:none;white-space:nowrap;font-size:12.5px;padding:2px 7px;border-radius:6px;background:rgba(10,18,34,.8);border:1px solid rgba(255,255,255,.14);margin-bottom:4px}
+.lbl b{color:#fff;font-weight:700}
+.lbl i{font-style:normal;color:#a9c2e8;margin-left:6px}
+.lbl.op{background:none;border:0;padding:0;margin:4px 0 0}
+.lbl.op span{display:inline-block;border:1px solid;border-radius:999px;padding:1px 8px;background:rgba(10,18,34,.88);font-size:12px}
+.lbl.hdr{background:none;border:0;font-size:20px;font-weight:800;color:#fff;letter-spacing:.04em;text-shadow:0 1px 6px #000}
+.lbl.frm{background:none;border:0;color:#c9b4f5;font-weight:800;font-size:14px}
+</style>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
+</script>
+</head>
+<body>
+<aside id="panel">
+  <div class="eyebrow">CNN-SEEIB · 3D 架構</div>
+  <h1>數字怎麼一路變成 38 類</h1>
+  <p class="lead">每個方塊是一疊特徵圖：<b>長度 = 通道數</b>，<b>高和深 = 寬、高</b>，比例都是真的。點步驟、點方塊，或自己飛過去看。</p>
+  <div class="bar"><button id="allBtn">全景</button><button id="playBtn">▶ 自動導覽</button><button id="lblBtn" class="on">標籤</button></div>
+  <ol id="steps"></ol>
+  <section id="detail"></section>
+</aside>
+<div id="app">
+  <div id="loading">載入 three.js 中…（需要網路）</div>
+  <div id="scale">方塊比例：寬高 224 ＝ <b>11.2</b> 格，通道 512 ＝ <b>8.2</b> 格</div>
+  <div id="legend"></div>
+  <div id="help"><b>拖曳</b> 旋轉 · <b>右鍵</b> 平移 · <b>滾輪</b> 縮放 · <b>W A S D</b> 移動 · <b>Q / E</b> 下 / 上 · <b>Shift</b> 加速 · <b>← →</b> 換步驟 · <b>空白鍵</b> 導覽 · <b>F</b> 全景</div>
+</div>
+<div id="chart"></div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+
+/* ---------- 比例與顏色（和簡報一致：Identity Block 紫、SE 紅、帶過來的支線藍綠） ---------- */
+const S = 0.05, CH = 0.016, VEC = 0.32, G = 2.8;
+const COL = { input: 0xcfd8e6, conv: 0xe3b341, pool: 0xa3b3c8, id: 0xa587e2, se: 0xe5545c, cut: 0x56b87a, carry: 0x2aa6bd, fc: 0x5d93e0, out: 0x22c4ae };
+const hex = (c) => '#' + c.toString(16).padStart(6, '0');
+const fmt = (n) => n.toLocaleString('en-US');
+const shp = (t) => (t.hw ? `${t.hw}×${t.hw}×${t.c}` : `${t.c}`);
+const vals = (t) => (t.hw ? t.hw * t.hw * t.c : t.c);
+const P = { conv: (k, i, o) => k * k * i * o + o, bn: (c) => 4 * c, fc: (i, o) => i * o + o };
+// 論文 Table 2 的參數量，用來核對下面算出來的數字
+const PAPER = { conv1: 896, id1: 15876, conv2: 36928, id2: 67592, bn: 512, conv3: 147584, id3: 278544, conv4: 590080, id4: 1130528, fc1: 525312, fc2: 524800, bn_fc: 2048, out: 19494, total: 3340194 };
+const check = (mine, key) => (mine === PAPER[key] ? `<span class="ok">✓ 和論文 Table 2 一樣</span>` : `<span style="color:#ff8a8a">✗ 論文是 ${fmt(PAPER[key])}</span>`);
+
+/* ---------- three.js 基本設定 ---------- */
+const app = document.getElementById('app');
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+app.appendChild(renderer.domElement);
+const labelR = new CSS2DRenderer();
+labelR.domElement.id = 'labels';
+app.appendChild(labelR.domElement);
+document.getElementById('loading').remove();
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0d1628);
+scene.fog = new THREE.Fog(0x0d1628, 160, 520);
+const camera = new THREE.PerspectiveCamera(45, 1, 0.05, 3000);
+const controls = new OrbitControls(camera, labelR.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.08;
+scene.add(new THREE.AmbientLight(0xffffff, 1.6));
+const sun = new THREE.DirectionalLight(0xffffff, 1.4);
+sun.position.set(30, 60, 40);
+scene.add(sun);
+
+/* ---------- 建模工具：每個物件都記下它屬於第幾步、哪個小步驟 ---------- */
+const items = [], labels = [], pickable = [], links = [], T = {}, STEPS = [];
+let cur = { step: 0, sub: null };
+
+function tag(obj, mats, kind = 'mesh') {
+  const it = { obj, mats: mats.map((m) => [m, m.opacity]), step: cur.step, sub: cur.sub, kind };
+  items.push(it);
+  return it;
+}
+function label(html, pos, level = 'minor', cls = '', center = [0.5, 1]) {
+  const el = document.createElement('div');
+  el.className = 'lbl ' + cls;
+  el.innerHTML = html;
+  const o = new CSS2DObject(el);
+  o.position.set(...pos);
+  o.center.set(...center);
+  scene.add(o);
+  const it = { el, obj: o, step: cur.step, sub: cur.sub, level };
+  labels.push(it);
+  return it;
+}
+const op = (text, pos, color) => label(`<span style="border-color:${hex(color)};color:${hex(color)}">${text}</span>`, pos, 'minor', 'op', [0.5, 0]);
+
+function tensor(key, o) {
+  const len = Math.max(o.c * CH, 0.05), h = o.hw ? o.hw * S : VEC, y = o.y || 0, z = o.z || 0;
+  const g = new THREE.Group();
+  g.position.set(o.x + len / 2, y, z);
+  const geo = new THREE.BoxGeometry(len, h, h);
+  const mat = new THREE.MeshStandardMaterial({ color: o.color, transparent: true, opacity: o.fill ?? 0.42, roughness: 0.55, depthWrite: false });
+  const mesh = new THREE.Mesh(geo, mat);
+  g.add(mesh);
+  const em = new THREE.LineBasicMaterial({ color: o.color, transparent: true, opacity: 1 });
+  g.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo), em));
+  const mats = [mat, em];
+  if (o.hw && o.c > 1) { // 一片一片的特徵圖（通道多時每片代表好幾張）
+    const n = Math.min(o.c, 32), hh = h / 2, pts = [];
+    for (let i = 1; i < n; i++) {
+      const xx = -len / 2 + (len * i) / n;
+      pts.push(xx, -hh, -hh, xx, hh, -hh, xx, hh, -hh, xx, hh, hh, xx, hh, hh, xx, -hh, hh, xx, -hh, hh, xx, -hh, -hh);
+    }
+    const sg = new THREE.BufferGeometry();
+    sg.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+    const sm = new THREE.LineBasicMaterial({ color: o.color, transparent: true, opacity: 0.3 });
+    g.add(new THREE.LineSegments(sg, sm));
+    mats.push(sm);
+  }
+  scene.add(g);
+  const it = tag(g, mats);
+  mesh.userData = { step: cur.step, sub: cur.sub };
+  pickable.push(mesh);
+  const t = { key, x0: o.x, x1: o.x + len, cx: o.x + len / 2, y, z, h, len, c: o.c, hw: o.hw, items: [it] };
+  if (o.name !== false) t.label = label(`<b>${o.name}</b><i>${shp(t)}</i>`, [t.cx, y + h / 2 + 0.15, z], o.level || 'minor');
+  T[key] = t;
+  return t;
+}
+
+function path(points, r = 0.6) {
+  const v = points.map((p) => new THREE.Vector3(...p)).filter((p, i, a) => i === 0 || p.distanceTo(a[i - 1]) > 1e-4);
+  const cp = new THREE.CurvePath();
+  let start = v[0];
+  for (let i = 1; i < v.length - 1; i++) {
+    const a = v[i - 1], b = v[i], c = v[i + 1];
+    const rr = Math.min(r, b.distanceTo(a) / 2, c.distanceTo(b) / 2);
+    const p1 = b.clone().add(a.clone().sub(b).setLength(rr)), p2 = b.clone().add(c.clone().sub(b).setLength(rr));
+    if (start.distanceTo(p1) > 1e-4) cp.add(new THREE.LineCurve3(start, p1));
+    cp.add(new THREE.QuadraticBezierCurve3(p1, b, p2));
+    start = p2;
+  }
+  cp.add(new THREE.LineCurve3(start, v[v.length - 1]));
+  return cp;
+}
+function link(points, color, r = 0.04) {
+  const curve = path(points), len = curve.getLength();
+  const tm = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.8 });
+  const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, Math.max(12, Math.ceil(len * 5)), r, 6, false), tm);
+  scene.add(tube);
+  const n = Math.max(1, Math.round(len / 5)), dots = [];
+  const dm = new THREE.MeshBasicMaterial({ color: new THREE.Color(color).lerp(new THREE.Color(0xffffff), 0.55), transparent: true, opacity: 1 });
+  for (let i = 0; i < n; i++) { const d = new THREE.Mesh(new THREE.SphereGeometry(r * 2.6, 10, 8), dm); scene.add(d); dots.push(d); }
+  tag(tube, [tm, dm], 'link');
+  links.push({ curve, len, dots });
+}
+function conn(a, b, color, text) {
+  link([[a.x1, a.y, a.z], [b.x0, b.y, b.z]], color);
+  if (text) op(text, [(a.x1 + b.x0) / 2, a.y - Math.max(a.h, b.h) / 2 - 0.1, a.z], color);
+}
+function frame(x0, x1, y0, y1, z0, z1, color, text) {
+  const geo = new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0);
+  const m = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.045, depthWrite: false, side: THREE.DoubleSide });
+  const mesh = new THREE.Mesh(geo, m);
+  mesh.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+  const em = new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.6 });
+  mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo), em));
+  scene.add(mesh);
+  tag(mesh, [m, em], 'frame');
+  label(text, [x0 + 0.3, y1, z1], 'major', 'frm', [0, 1]);
+}
+function step(title, short, sec) {
+  cur = { step: STEPS.length, sub: null };
+  const s = { title, short, sec, inKeys: [], html: '' };
+  STEPS.push(s);
+  return s;
+}
+const sub = (k) => (cur.sub = `${cur.step}.${k}`);
+const eq = (k, body, note) => `<div class="eq"><span class="k">${k}</span><span>${body}${note ? `<small>${note}</small>` : ''}</span></div>`;
+
+/* ---------- 開始搭模型 ---------- */
+let X = 0, s, total = 0;
+const headers = [];
+const header = (text, x, y) => headers.push(label(text, [x, y, 0], 'header', 'hdr', [0, 1]));
+
+// 0 輸入
+s = step('輸入照片', '照片', '輸入');
+const tin = tensor('in', { c: 3, hw: 224, color: COL.input, x: X, name: '照片', level: 'major', fill: 0.6 });
+s.out = tin;
+s.html = `<p>一張葉片照片縮成 224×224。每個像素有紅、綠、藍 3 個數，所以是 3 個通道。</p>
+  ${eq('形狀', '<b>224 × 224 × 3</b>')}${eq('數字個數', `224 × 224 × 3 = <b>${fmt(vals(tin))}</b>`)}
+  <p style="margin-top:8px">接下來每一步都會改變這疊數字的形狀；最後要變成 38 個機率。</p>`;
+
+// 1 第 1 段
+s = step('第 1 段：Conv → Max Pool', '第 1 段', '第 1 段');
+s.inKeys = ['in'];
+header('第 1 段', tin.x1 + 0.5, 224 * S / 2 + 1.6);
+X = tin.x1 + G;
+const h1 = 224 - 3 + 1;
+const c1r = tensor('c1r', { c: 32, hw: h1, color: COL.conv, x: X, name: '卷積結果' });
+conn(tin, c1r, COL.conv, 'Conv 3×3 ×32 · ReLU');
+X = c1r.x1 + G;
+const c1 = tensor('c1', { c: 32, hw: Math.floor(h1 / 2), color: COL.pool, x: X, name: '縮小後', level: 'major' });
+conn(c1r, c1, COL.pool, 'Max Pool 2×2');
+const pc1 = P.conv(3, 3, 32); total += pc1;
+s.out = c1;
+s.html = `<p>32 個 3×3 卷積核掃過照片，每個核產生一張特徵圖；接著每 2×2 格留最大值，寬高減半。</p>
+  ${eq('Conv 寬高', `224 − 3 + 1 = <b>222</b>`, '3×3 的窗格沒有補邊，左右各少 1 格')}
+  ${eq('Conv 通道', `3 → <b>32</b>`, '一個卷積核 = 一張特徵圖')}
+  ${eq('參數', `3·3·3·32 + 32 = <b>${fmt(pc1)}</b>`, check(pc1, 'conv1'))}
+  ${eq('ReLU', '負的變 0，形狀不變')}
+  ${eq('Max Pool', `⌊222 ÷ 2⌋ = <b>111</b> → <b>111×111×32</b>`, '參數 0')}
+  ${eq('數字個數', `${fmt(vals(c1r))} → <b>${fmt(vals(c1))}</b>`)}`;
+
+// Identity Block（含 SE）
+function idBlock(n, inp, mid, out, r, key, bn) {
+  const hw = inp.hw, h = hw * S, cin = inp.c, red = out / r;
+  const ySE = h / 2 + 1.7, yCut = -(h + 1.8);
+  const st = step(`Identity Block ${n}（含 SE）`, `ID ${n}`, `第 ${n} 段`);
+  st.inKeys = [inp.key];
+  st.isId = true;
+  const pp = { a: P.conv(1, cin, mid) + P.bn(mid), b: P.conv(3, mid, mid) + P.bn(mid), c: P.conv(1, mid, out) + P.bn(out), ex: P.fc(out, red) + P.fc(red, out), cut: P.conv(1, cin, out) + P.bn(out) };
+  const sum = Object.values(pp).reduce((a, b) => a + b, 0);
+  total += sum;
+
+  sub('a'); X = inp.x1 + G;
+  const a = tensor(`id${n}a`, { c: mid, hw, color: COL.id, x: X, name: '1×1 卷積' });
+  conn(inp, a, COL.id, `1×1 卷積 ×${mid}`);
+  sub('b'); X = a.x1 + G;
+  const b = tensor(`id${n}b`, { c: mid, hw, color: COL.id, x: X, name: '3×3 卷積' });
+  conn(a, b, COL.id, `3×3 卷積 ×${mid}`);
+  sub('c'); X = b.x1 + G;
+  const I = tensor(`id${n}I`, { c: out, hw, color: COL.id, x: X, name: 'I' });
+  conn(b, I, COL.id, `1×1 卷積 ×${out}`);
+
+  sub('sq');
+  const sv = tensor(`id${n}s`, { c: out, color: COL.se, x: I.x1 + G * 0.7, y: ySE, name: 's 每個通道的平均' });
+  link([[I.cx, h / 2, 0], [I.cx, ySE, 0], [sv.x0, ySE, 0]], COL.se);
+  op('Squeeze：整張取平均', [I.cx, ySE - 0.35, 0], COL.se);
+  sub('ex');
+  const f1 = tensor(`id${n}f1`, { c: red, color: COL.se, x: sv.x1 + G, y: ySE, name: `縮成 ${red}` });
+  conn(sv, f1, COL.se, 'FC · ReLU');
+  const zv = tensor(`id${n}z`, { c: out, color: COL.se, x: f1.x1 + G, y: ySE, name: 'z 0～1 的分數' });
+  conn(f1, zv, COL.se, 'FC · Sigmoid');
+  sub('sc');
+  const It = tensor(`id${n}It`, { c: out, hw, color: COL.id, x: zv.x1 + G * 0.7, name: 'Ĩ = I × z' });
+  link([[I.x1, 0, 0], [It.x0, 0, 0]], COL.id);
+  link([[zv.x1, ySE, 0], [It.cx, ySE, 0], [It.cx, h / 2, 0]], COL.se);
+  op('每張圖 × 自己的分數', [(I.x1 + It.x0) / 2, -h / 2 - 0.1, 0], COL.se);
+
+  sub('cut');
+  const cl = out * CH, cx0 = (a.x0 + It.x1) / 2 - cl / 2;
+  const sc = tensor(`id${n}w`, { c: out, hw, color: COL.cut, x: cx0, y: yCut, name: '捷徑 W·x' });
+  const bx = inp.x1 + G * 0.45;
+  link([[inp.x1, 0, 0], [bx, 0, 0], [bx, yCut, 0], [sc.x0, yCut, 0]], COL.cut);
+  op(`1×1 卷積 ×${out}`, [(bx + sc.x0) / 2, yCut - h / 2 - 0.1, 0], COL.cut);
+
+  sub('add');
+  const ax = It.x1 + G;
+  const am = new THREE.MeshStandardMaterial({ color: COL.id, transparent: true, opacity: 0.95 });
+  const add = new THREE.Mesh(new THREE.SphereGeometry(0.32, 20, 14), am);
+  add.position.set(ax, 0, 0);
+  scene.add(add);
+  tag(add, [am]);
+  label('<b>＋</b>', [ax, 0.4, 0]);
+  link([[It.x1, 0, 0], [ax - 0.32, 0, 0]], COL.id);
+  link([[sc.x1, yCut, 0], [ax, yCut, 0], [ax, -0.32, 0]], COL.cut);
+  X = ax + G;
+  const o = tensor(key, { c: out, hw, color: COL.id, x: X, name: `第 ${n} 段輸出`, level: 'major', fill: 0.62 });
+  link([[ax + 0.32, 0, 0], [o.x0, 0, 0]], COL.id);
+  op(bn ? '相加 → ReLU → BatchNorm' : '相加 → ReLU', [(ax + o.x0) / 2, -h / 2 - 0.1, 0], COL.id);
+
+  cur.sub = null;
+  frame(a.x0 - 0.7, ax + 0.8, yCut - h / 2 - 0.7, ySE + VEC / 2 + 1.0, -h / 2 - 0.6, h / 2 + 0.6, COL.id, `Identity Block ${n}`);
+  if (bn) total += P.bn(out);
+
+  const area = hw * hw;
+  const rows = [
+    ['a', '1×1 卷積', `${shp(inp)} → ${hw}×${hw}×${mid}`, `${cin}·${mid} + ${mid}，加 BatchNorm 4·${mid}`, pp.a],
+    ['b', '3×3 卷積（補邊）', `→ ${hw}×${hw}×${mid}`, `9·${mid}·${mid} + ${mid}，加 BN；補一圈 0，所以寬高不變`, pp.b],
+    ['c', '1×1 卷積 → I', `→ ${hw}×${hw}×${out}`, `${mid}·${out} + ${out}，加 BN`, pp.c],
+    ['sq', 'SE ① Squeeze', `→ ${out} 個數 (s)`, `每個通道 ${hw}×${hw} = ${fmt(area)} 格取平均`, 0],
+    ['ex', 'SE ② Excitation', `${out} → ${red} → ${out} (z)`, `FC ${out}→${red}（r = ${r}）、FC ${red}→${out}；Sigmoid 讓每個分數落在 0～1`, pp.ex],
+    ['sc', 'SE ③ Scale', `→ ${hw}×${hw}×${out} (Ĩ)`, `第 k 張圖整張乘 z<sub>k</sub>，重要的留著、不重要的壓小`, 0],
+    ['cut', '捷徑 W·x', `${shp(inp)} → ${hw}×${hw}×${out}`, `${cin} 通道要變成 ${out} 才能相加：${cin}·${out} + ${out}，加 BN`, pp.cut],
+    ['add', '相加 → ReLU', `Ĩ + W·x → ${hw}×${hw}×${out}`, '同位置、同通道的數字直接相加', 0],
+  ];
+  st.html = `<p>點下面任一列，鏡頭會飛到那一小步。紫色是卷積，紅色是 SE，綠色是捷徑。</p>
+    ${rows.map(([k, t, sh, how, p]) => `<div class="row" data-sub="${STEPS.indexOf(st)}.${k}"><div class="t"><b>${t}</b><span>${sh}</span></div><div class="h">${how}${p ? ` → <b style="color:#fff">${fmt(p)}</b> 個參數` : '，沒有參數'}</div></div>`).join('')}
+    <div class="sum">這個 block 共 <b>${fmt(sum)}</b> 個參數　${check(sum, 'id' + n)}${bn ? `<br>後面的 BatchNorm：4·${out} = <b>${fmt(P.bn(out))}</b>　${check(P.bn(out), 'bn')}` : ''}</div>
+    ${eq('數字個數', `${fmt(vals(inp))} → <b>${fmt(vals(o))}</b>`)}
+    <p class="note">BatchNorm 每個通道算 4 個數（γ、β、移動平均、移動變異數），和 Keras 的算法一樣。論文沒寫 SE 的 r，從 Table 2 的參數量反推是 r = 16。</p>`;
+  st.out = o;
+  st.ySE = ySE;
+  return o;
+}
+
+// 第 2～4 段：Conv → Pool → 和上一段縮小後的圖合併
+function stageDown(n, prev, prevCat, k) {
+  const st = step(`第 ${n} 段：Conv → Pool → 合併`, `第 ${n} 段`, `第 ${n} 段`);
+  st.inKeys = [prev.key, prevCat.key];
+  X = prev.x1 + G * 1.4;
+  header(`第 ${n} 段`, X, prev.h / 2 + 3.2);
+  const hc = prev.hw - 2, hp = Math.floor(hc / 2), hw = hp + 1, cc = prevCat.c;
+  const cv = tensor(`c${n}r`, { c: k, hw: hc, color: COL.conv, x: X, name: '卷積結果' });
+  conn(prev, cv, COL.conv, `Conv 3×3 ×${k} · ReLU`);
+  X = cv.x1 + G;
+  const pl = tensor(`p${n}`, { c: k, hw: hp, color: COL.pool, x: X, name: 'Max Pool' });
+  conn(cv, pl, COL.pool, 'Max Pool 2×2');
+  X = pl.x1 + G;
+  const own = tensor(`cat${n}a`, { c: k, hw, color: COL.pool, x: X, name: false, fill: 0.55 });
+  const car = tensor(`cat${n}b`, { c: cc, hw, color: COL.carry, x: own.x1, name: false, fill: 0.55 });
+  conn(pl, own, COL.pool, '補 1 列 1 行');
+  const cat = { key: `cat${n}`, x0: own.x0, x1: car.x1, cx: (own.x0 + car.x1) / 2, y: 0, z: 0, h: own.h, c: k + cc, hw, items: [...own.items, ...car.items] };
+  cat.label = label(`<b>合併：${k} + ${cc}</b><i>${shp(cat)}</i>`, [cat.cx, own.h / 2 + 0.15, 0], 'major');
+  T[cat.key] = cat;
+
+  // 藍綠支線：上一段合併後的圖，縮小一半直接帶過來
+  const zc = prevCat.h / 2 + 2.0, hcar = Math.floor(prevCat.hw / 2);
+  const yc = -(prev.h / 2 + 1.2), cl = cc * CH; // 放低、放前面，才不會擋到主線
+  const pc = tensor(`car${n}`, { c: cc, hw: hcar, color: COL.carry, x: own.x0 - G * 0.8 - cl, y: yc, z: zc, name: '帶過來的圖' });
+  link([[prevCat.cx, 0, prevCat.h / 2], [prevCat.cx, 0, zc], [prevCat.cx, yc, zc], [pc.x0, yc, zc]], COL.carry, 0.05);
+  op(`Max Pool 2×2：${prevCat.hw} → ${hcar}`, [(prevCat.cx + pc.x0) / 2, yc - 0.15, zc], COL.carry);
+  link([[pc.x1, yc, zc], [car.cx, yc, zc], [car.cx, 0, zc], [car.cx, 0, hw * S / 2]], COL.carry, 0.05);
+
+  const pcv = P.conv(3, prev.c, k);
+  total += pcv;
+  st.out = cat;
+  st.html = `<p>主線先做 Conv 和 Max Pool；同時把上一段合併後的 ${prevCat.c} 張圖也縮小一半帶過來（藍綠色），兩疊疊在一起。</p>
+    ${eq('Conv 寬高', `${prev.hw} − 3 + 1 = <b>${hc}</b>`)}
+    ${eq('Conv 通道', `${prev.c} → <b>${k}</b>`)}
+    ${eq('參數', `3·3·${prev.c}·${k} + ${k} = <b>${fmt(pcv)}</b>`, check(pcv, 'conv' + n))}
+    ${eq('Max Pool', `⌊${hc} ÷ 2⌋ = <b>${hp}</b>`)}
+    ${eq('補邊', `${hp} + 1 = <b>${hw}</b>`, `論文 Table 2 的輸出是 ${hw}×${hw}，但沒寫怎麼從 ${hp} 變 ${hw}；這裡上面、左邊各補 1 列`)}
+    ${eq('帶過來', `${shp(prevCat)} → ⌊${prevCat.hw} ÷ 2⌋ = <b>${hcar}</b> → ${hcar}×${hcar}×${cc}`)}
+    ${eq('合併', `通道 ${k} + ${cc} = <b>${k + cc}</b> → <b>${shp(cat)}</b>`, '寬高一樣才能疊；參數 0')}
+    ${eq('數字個數', `${fmt(vals(prev))} → <b>${fmt(vals(cat))}</b>`)}`;
+  if (hcar !== hw) console.warn('carry size mismatch', n, hcar, hw);
+  return cat;
+}
+
+const id1 = idBlock(1, c1, 32, 64, 16, 'id1o');
+const cat2 = stageDown(2, id1, c1, 64);
+const id2 = idBlock(2, cat2, 64, 128, 16, 'id2o', true);
+const cat3 = stageDown(3, id2, cat2, 128);
+const id3 = idBlock(3, cat3, 128, 256, 16, 'id3o');
+const cat4 = stageDown(4, id3, cat3, 256);
+const id4 = idBlock(4, cat4, 256, 512, 16, 'id4o');
+
+// 分類頭
+s = step('Global Average Pooling', 'GAP', '分類');
+s.inKeys = ['id4o'];
+X = id4.x1 + G * 1.4;
+header('分類', X, 3);
+const gap = tensor('gap', { c: 512, color: COL.fc, x: X, name: 'GAP', level: 'major' });
+conn(id4, gap, COL.fc, '每張圖取平均');
+s.out = gap;
+s.html = `<p>每個通道的 13×13 張圖，全部加起來除以格數，只留 1 個數。圖變成一排數字。</p>
+  ${eq('每個通道', `13 × 13 = <b>169</b> 格 → 平均成 1 個數`)}
+  ${eq('形狀', `13×13×512 → <b>512</b>`)}${eq('參數', '0')}
+  ${eq('數字個數', `${fmt(vals(id4))} → <b>512</b>`)}`;
+
+s = step('全連接層 512 → 1024', 'FC 1024', '分類');
+s.inKeys = ['gap'];
+X = gap.x1 + G;
+const fc1 = tensor('fc1', { c: 1024, color: COL.fc, x: X, name: '全連接', level: 'major' });
+conn(gap, fc1, COL.fc, 'FC · ReLU');
+const pf1 = P.fc(512, 1024); total += pf1;
+s.out = fc1;
+s.html = `<p>1024 個輸出，每一個都是 512 個輸入各乘一個權重再加起來，再加一個偏差。</p>
+  ${eq('參數', `512·1024 + 1024 = <b>${fmt(pf1)}</b>`, check(pf1, 'fc1'))}${eq('ReLU', '負的變 0')}${eq('形狀', '512 → <b>1024</b>')}`;
+
+s = step('全連接層 1024 → 512 + BN + Dropout', 'FC 512', '分類');
+s.inKeys = ['fc1'];
+X = fc1.x1 + G;
+const fc2 = tensor('fc2', { c: 512, color: COL.fc, x: X, name: '全連接', level: 'major' });
+conn(fc1, fc2, COL.fc, 'FC · ReLU · BN · Dropout');
+const pf2 = P.fc(1024, 512), pbn = P.bn(512); total += pf2 + pbn;
+s.out = fc2;
+s.html = `${eq('全連接', `1024·512 + 512 = <b>${fmt(pf2)}</b>`, check(pf2, 'fc2'))}
+  ${eq('BatchNorm', `4·512 = <b>${fmt(pbn)}</b>`, check(pbn, 'bn_fc'))}
+  ${eq('Dropout 0.2', '訓練時隨機把 20% 的數設成 0，測試時不做', '形狀不變，參數 0')}${eq('形狀', '1024 → <b>512</b>')}`;
+
+s = step('輸出：Softmax 38 類', '輸出', '分類');
+s.inKeys = ['fc2'];
+X = fc2.x1 + G;
+const outT = tensor('out', { c: 38, color: COL.out, x: X, name: '38 類的機率', level: 'major', fill: 0.85 });
+conn(fc2, outT, COL.out, 'FC · Softmax');
+const po = P.fc(512, 38); total += po;
+s.out = outT;
+s.html = `<p>最後一層給 38 個分數，Softmax 把它們變成加起來等於 1 的機率；最大的那一類就是答案。</p>
+  ${eq('參數', `512·38 + 38 = <b>${fmt(po)}</b>`, check(po, 'out'))}
+  ${eq('Softmax', 'p<sub>i</sub> = e<sup>z<sub>i</sub></sup> ÷ Σ e<sup>z<sub>j</sub></sup>', '38 個 0～1 的數，總和 = 1')}
+  ${eq('形狀', '512 → <b>38</b>')}
+  <div class="sum">從照片到這裡，全部參數加起來 <b>${fmt(total)}</b>　${check(total, 'total')}</div>
+  ${eq('數字個數', `${fmt(150528)} → <b>38</b>`)}`;
+
+/* ---------- 地面格線 ---------- */
+const span = X + 4;
+const grid = new THREE.GridHelper(span * 1.3, Math.round(span * 1.3 / 2), 0x22345a, 0x16243f);
+grid.position.set(span / 2, -14, 0);
+scene.add(grid);
+
+/* ---------- 聚焦、淡化、鏡頭飛行 ---------- */
+let focus = { step: null, sub: null }, showLabels = true, tween = null;
+function inItems(st) { return st == null ? [] : STEPS[st].inKeys.flatMap((k) => T[k].items); }
+function apply() {
+  const { step: st, sub: sb } = focus, ins = new Set(inItems(st));
+  const inLabels = new Set(st == null ? [] : STEPS[st].inKeys.map((k) => T[k].label));
+  for (const it of items) {
+    let f = 1;
+    if (st != null) {
+      if (it.step === st) f = !sb || it.sub === sb ? 1 : it.kind === 'frame' ? 0.6 : 0.28;
+      else f = ins.has(it) ? 0.75 : 0.08;
+    }
+    for (const [m, b] of it.mats) m.opacity = b * f;
+  }
+  for (const l of labels) {
+    let v, o = 1;
+    if (l.level === 'header') v = true;
+    else if (st == null) v = l.level === 'major';
+    else if (l.step === st) { v = true; if (sb && l.sub !== sb && l.sub != null) o = 0.35; }
+    else if (inLabels.has(l)) { v = true; o = 0.7; }
+    else v = false;
+    l.obj.visible = showLabels && v;
+    l.el.style.opacity = o;
+  }
+  document.querySelectorAll('#steps li').forEach((li, i) => li.classList.toggle('on', i === st));
+  document.querySelectorAll('#chart .b').forEach((b, i) => b.classList.toggle('on', i === st));
+}
+function boxOf(filter) {
+  const box = new THREE.Box3();
+  for (const it of items) if (filter(it) && it.kind !== 'link') box.expandByObject(it.obj);
+  return box;
+}
+function flyTo(box, dir = new THREE.Vector3(0.5, 0.42, 1)) {
+  const c = box.getCenter(new THREE.Vector3()), sz = box.getSize(new THREE.Vector3());
+  const v = THREE.MathUtils.degToRad(camera.fov / 2), hf = Math.atan(Math.tan(v) * camera.aspect);
+  const dist = Math.max(sz.x * 0.5 / Math.tan(hf), sz.y * 0.5 / Math.tan(v)) * 1.2 + sz.z * 0.5 + 1.5;
+  tween = { t: 0, dur: 1.1, p0: camera.position.clone(), q0: controls.target.clone(), p1: c.clone().add(dir.normalize().multiplyScalar(dist)), q1: c };
+}
+function go(st, sb = null) {
+  focus = { step: st, sub: sb };
+  apply();
+  if (st == null) {
+    flyTo(boxOf(() => true), new THREE.Vector3(0.12, 0.3, 1));
+    document.getElementById('detail').innerHTML = overviewHtml;
+    bindRows();
+    return;
+  }
+  flyTo(boxOf((it) => it.step === st && (!sb || it.sub === sb)), new THREE.Vector3(0.3, 0.32, 1));
+  const S0 = STEPS[st];
+  const d = document.getElementById('detail');
+  if (!sb || !d.dataset.step || +d.dataset.step !== st) {
+    d.dataset.step = st;
+    d.innerHTML = `<h2>${S0.title}</h2>${S0.html}`;
+    bindRows();
+  }
+  d.querySelectorAll('.row').forEach((r) => r.classList.toggle('on', r.dataset.sub === sb));
+}
+function bindRows() {
+  document.querySelectorAll('#detail .row').forEach((r) => (r.onclick = () => {
+    const st = +r.dataset.sub.split('.')[0];
+    go(st, focus.sub === r.dataset.sub ? null : r.dataset.sub);
+  }));
+}
+
+/* ---------- 左側面板與下方數字個數圖 ---------- */
+const overviewHtml = `<h2>全景</h2><p>從左到右：照片 → 四段（Conv、Max Pool、合併、Identity Block）→ GAP → 全連接 → 38 類。</p>
+  <p>一路上<b>寬高變小</b>（方塊越來越扁），<b>通道變多</b>（方塊越來越長），最後壓成一排數字。</p>
+  ${eq('寬高', '224 → 111 → 55 → 27 → 13 → 1')}${eq('通道', '3 → 64 → 128 → 256 → 512 → 38')}
+  ${eq('總參數', `<b>${fmt(total)}</b>`, check(total, 'total'))}
+  <p class="note">按 → 或點左邊的步驟開始。下方長條是每一步之後還剩多少個數字（對數刻度）。</p>`;
+document.getElementById('steps').innerHTML = STEPS.map((x, i) => `<li data-i="${i}"><span>${x.title}</span><i>${shp(x.out)}</i></li>`).join('');
+document.querySelectorAll('#steps li').forEach((li) => (li.onclick = () => go(+li.dataset.i)));
+document.getElementById('legend').innerHTML = [['照片', COL.input], ['卷積 Conv 3×3', COL.conv], ['Max Pool', COL.pool], ['Identity Block', COL.id], ['SE 注意力', COL.se], ['捷徑 W·x', COL.cut], ['從上一段帶來', COL.carry], ['全連接', COL.fc], ['輸出', COL.out]]
+  .map(([t, c]) => `<div><span class="sw" style="background:${hex(c)}"></span>${t}</div>`).join('');
+
+const short = (n) => (n >= 1e6 ? (n / 1e6).toFixed(2) + 'M' : n >= 1e4 ? Math.round(n / 1e3) + 'K' : fmt(n));
+function drawChart() {
+  const el = document.getElementById('chart'), w = el.clientWidth, h = el.clientHeight, n = STEPS.length, bw = w / n;
+  const top = 22, bot = 26, H = h - top - bot, lmax = Math.log10(2e6);
+  el.innerHTML = `<svg viewBox="0 0 ${w} ${h}"><style>.b{cursor:pointer}.b rect.f{fill:#3a5788}.b:hover rect.f{fill:#4d6ea8}.b.on rect.f{fill:#7fa6ea}.b text{fill:#a9b9d3;font-size:12px;text-anchor:middle}.b.on text{fill:#fff;font-weight:700}</style>
+    ${STEPS.map((x, i) => { const v = vals(x.out), bh = Math.max(2, (Math.log10(v) / lmax) * H), cx = i * bw + bw / 2;
+      return `<g class="b" data-i="${i}"><rect x="${i * bw}" y="0" width="${bw}" height="${h}" fill="transparent"/><rect class="f" x="${cx - bw * 0.3}" y="${top + H - bh}" width="${bw * 0.6}" height="${bh}" rx="3"/><text x="${cx}" y="${top + H - bh - 6}">${short(v)}</text><text x="${cx}" y="${h - 8}">${x.short}</text></g>`; }).join('')}</svg>`;
+  el.querySelectorAll('.b').forEach((g) => (g.onclick = () => go(+g.dataset.i)));
+  apply();
+}
+
+/* ---------- 互動：點方塊、按鍵、自由移動 ---------- */
+const keys = new Set();
+let playTimer = null;
+function play(on) {
+  clearInterval(playTimer);
+  playTimer = on ? setInterval(() => go(((focus.step ?? -1) + 1) % STEPS.length), 4500) : null;
+  if (on) go(((focus.step ?? -1) + 1) % STEPS.length);
+  document.getElementById('playBtn').classList.toggle('on', on);
+  document.getElementById('playBtn').textContent = on ? '❚❚ 暫停' : '▶ 自動導覽';
+}
+addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowRight') { e.preventDefault(); go(Math.min(STEPS.length - 1, (focus.step ?? -1) + 1)); }
+  else if (e.key === 'ArrowLeft') { e.preventDefault(); go(focus.step == null || focus.step === 0 ? null : focus.step - 1); }
+  else if (e.key === ' ') { e.preventDefault(); play(!playTimer); }
+  else if (e.key === 'f' || e.key === 'F') go(null);
+  else keys.add(e.key.toLowerCase());
+});
+addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
+addEventListener('blur', () => keys.clear());
+document.getElementById('allBtn').onclick = () => go(null);
+document.getElementById('playBtn').onclick = () => play(!playTimer);
+document.getElementById('lblBtn').onclick = (e) => { showLabels = !showLabels; e.target.classList.toggle('on', showLabels); apply(); };
+controls.addEventListener('start', () => { tween = null; });
+
+const ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
+let down = null;
+labelR.domElement.addEventListener('pointerdown', (e) => (down = [e.clientX, e.clientY]));
+labelR.domElement.addEventListener('pointerup', (e) => {
+  if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 4) return;
+  const r = labelR.domElement.getBoundingClientRect();
+  ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ptr, camera);
+  const hit = ray.intersectObjects(pickable, false)[0];
+  if (hit) { const { step: st, sub: sb } = hit.object.userData; go(st, focus.step === st && STEPS[st].isId ? sb : null); }
+});
+
+function resize() {
+  const w = app.clientWidth, h = app.clientHeight;
+  renderer.setSize(w, h);
+  labelR.setSize(w, h);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  drawChart();
+}
+addEventListener('resize', resize);
+resize();
+camera.position.set(-20, 30, 60);
+controls.target.set(40, 0, 0);
+go(null);
+
+const clock = new THREE.Clock(), fwd = new THREE.Vector3(), right = new THREE.Vector3(), mv = new THREE.Vector3();
+renderer.setAnimationLoop(() => {
+  const dt = Math.min(clock.getDelta(), 0.05), time = clock.elapsedTime;
+  mv.set(0, 0, 0);
+  camera.getWorldDirection(fwd);
+  right.crossVectors(fwd, camera.up).normalize();
+  if (keys.has('w')) mv.add(fwd);
+  if (keys.has('s')) mv.sub(fwd);
+  if (keys.has('d')) mv.add(right);
+  if (keys.has('a')) mv.sub(right);
+  if (keys.has('e')) mv.y += 1;
+  if (keys.has('q')) mv.y -= 1;
+  if (mv.lengthSq()) {
+    tween = null;
+    mv.normalize().multiplyScalar(dt * 14 * (keys.has('shift') ? 4 : 1));
+    camera.position.add(mv);
+    controls.target.add(mv);
+  }
+  if (tween) {
+    tween.t += dt / tween.dur;
+    const k = tween.t >= 1 ? 1 : 1 - Math.pow(1 - tween.t, 3);
+    camera.position.lerpVectors(tween.p0, tween.p1, k);
+    controls.target.lerpVectors(tween.q0, tween.q1, k);
+    if (tween.t >= 1) tween = null;
+  }
+  for (const l of links) l.dots.forEach((d, i) => d.position.copy(l.curve.getPointAt((((time * 5) / l.len + i / l.dots.length) % 1))));
+  controls.update();
+  renderer.render(scene, camera);
+  labelR.render(scene, camera);
+});
+</script>
+</body>
+</html>
