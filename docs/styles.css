@@ -16,6 +16,8 @@ button{cursor:pointer}
 .pager button:hover{background:#0b9d98}
 .pager button:disabled{opacity:.35;cursor:default}
 .pager button.overview-trigger{width:auto;border-radius:18px;padding:0 14px;font-size:13px}
+.pager a.overview-trigger{display:inline-flex;align-items:center;height:36px;border-radius:18px;padding:0 14px;font-size:13px;border:1px solid #566780;background:#17243a;color:#fff;text-decoration:none}
+.pager a.overview-trigger:hover{background:#0b9d98}
 .pager span{min-width:68px;text-align:center;font-size:13px;font-variant-numeric:tabular-nums}
 .progress{height:8px;background:#45536b;flex:1;border-radius:10px;cursor:pointer;position:relative;touch-action:none;min-width:0}
 .progress div{height:100%;width:0;background:#0b9d98;border-radius:10px;transition:width .2s;pointer-events:none}

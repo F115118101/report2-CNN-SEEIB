@@ -66,16 +66,16 @@ ol#steps li.on i{color:#cfe0ff}
 </head>
 <body>
 <aside id="panel">
-  <div class="eyebrow">CNN-SEEIB · 3D 架構</div>
+  <div class="eyebrow"><a href="index.html" style="color:#9fc0ff;text-decoration:none">← 回簡報</a>　CNN-SEEIB · 3D 架構</div>
   <h1>數字怎麼一路變成 38 類</h1>
   <p class="lead">每個方塊是一疊特徵圖：<b>長度 = 通道數</b>，<b>高和深 = 寬、高</b>，比例都是真的。點步驟、點方塊，或自己飛過去看。</p>
-  <div class="bar"><button id="allBtn">全景</button><button id="playBtn">▶ 自動導覽</button><button id="lblBtn" class="on">標籤</button></div>
+  <div class="bar"><button id="allBtn">全景</button><button id="playBtn">▶ 自動導覽</button><button id="lblBtn" class="on">標籤</button><button id="kerBtn">卷積核</button></div>
   <ol id="steps"></ol>
   <section id="detail"></section>
 </aside>
 <div id="app">
   <div id="loading">載入 three.js 中…（需要網路）</div>
-  <div id="scale">方塊比例：寬高 224 ＝ <b>11.2</b> 格，通道 512 ＝ <b>8.2</b> 格</div>
+  <div id="scale">方塊比例：寬高 224 ＝ <b>11.2</b> 格，通道 512 ＝ <b>8.2</b> 格<br>按「卷積核」才會畫出目前這一步的核（寬高放大 <b>6 倍</b>）</div>
   <div id="legend"></div>
   <div id="help"><b>拖曳</b> 旋轉 · <b>右鍵</b> 平移 · <b>滾輪</b> 縮放 · <b>W A S D</b> 移動 · <b>Q / E</b> 下 / 上 · <b>Shift</b> 加速 · <b>← →</b> 換步驟 · <b>空白鍵</b> 導覽 · <b>F</b> 全景</div>
 </div>
@@ -217,6 +217,59 @@ function frame(x0, x1, y0, y1, z0, z1, color, text) {
   tag(mesh, [m, em], 'frame');
   label(text, [x0 + 0.3, y1, z1], 'major', 'frm', [0, 1]);
 }
+/* 卷積核：後方畫一疊核（寬高放大 KS/S 倍，長度和通道同比例），
+   輸入上畫一個亮的掃描窗（蓋住全部通道），投影到輸出的 1 格 */
+const KS = 0.3;
+function kernel(inp, out, k, n, color, at) {
+  const len = Math.max(inp.c * CH, 0.05), side = k * KS, m = 1, step = side + 0.25;
+  const light = new THREE.Color(color).lerp(new THREE.Color(0xffffff), 0.45);
+  const fm = new THREE.MeshStandardMaterial({ color, transparent: true, opacity: 0.4, depthWrite: false });
+  const em = new THREE.LineBasicMaterial({ color: light, transparent: true, opacity: 1 });
+  const geo = new THREE.BoxGeometry(len, side, side), eg = new THREE.EdgesGeometry(geo);
+  const g = new THREE.Group(), mats = [fm, em];
+  for (let i = 0; i < m; i++) {
+    const b = new THREE.Mesh(geo, fm);
+    b.position.set(at.cx, at.y, at.z - side / 2 - i * step);
+    b.add(new THREE.LineSegments(eg, em));
+    g.add(b);
+  }
+  if (k > 1) { // 正面畫出 k×k 的格子
+    const pts = [], x = at.cx + len / 2 + 0.001, z0 = at.z, y0 = at.y - side / 2;
+    for (let i = 1; i < k; i++) {
+      const d = (side * i) / k;
+      pts.push(x, y0 + d, z0, x, y0 + d, z0 - side, x, y0, z0 - d, x, y0 + side, z0 - d);
+    }
+    const gg = new THREE.BufferGeometry();
+    gg.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+    g.add(new THREE.LineSegments(gg, em));
+  }
+  scene.add(g);
+  tag(g, mats, 'kernel');
+
+  const ws = k * S, wx = inp.cx, wy = inp.y + inp.h / 2 - ws / 2, wz = inp.z + inp.h / 2 - ws / 2;
+  const cl = Math.max(CH, 0.03), cx = out.x0 + cl / 2, cy = out.y + out.h / 2 - S / 2, cz = out.z + out.h / 2 - S / 2;
+  const wm = new THREE.MeshBasicMaterial({ color: light, transparent: true, opacity: 0.75, depthWrite: false });
+  const win = new THREE.Mesh(new THREE.BoxGeometry(inp.len + 0.02, ws + 0.02, ws + 0.02), wm);
+  win.position.set(wx, wy, wz);
+  const cell = new THREE.Mesh(new THREE.BoxGeometry(cl + 0.02, S + 0.02, S + 0.02), wm);
+  cell.position.set(cx, cy, cz);
+  const pts = [];
+  for (const [sy, sz] of [[-1, -1], [-1, 1], [1, -1], [1, 1]])
+    pts.push(wx + inp.len / 2, wy + (sy * ws) / 2, wz + (sz * ws) / 2, cx - cl / 2, cy + (sy * S) / 2, cz + (sz * S) / 2);
+  const pg = new THREE.BufferGeometry();
+  pg.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+  const pm = new THREE.LineBasicMaterial({ color: light, transparent: true, opacity: 0.8 });
+  const proj = new THREE.LineSegments(pg, pm);
+  scene.add(win, cell, proj);
+  tag(win, [wm], 'kernel');
+  tag(cell, [], 'kernel');
+  tag(proj, [pm], 'kernel');
+
+  label(`<b>卷積核 ${k}×${k}×${inp.c}</b><i>共 ${n} 個</i>`, [at.cx, at.y + side / 2 + 0.15, at.z - side / 2], 'kern');
+}
+// 核堆放在兩疊之間的上方；z 是最前面那個核的正面
+const above = (a, b, k) => ({ cx: (a.x1 + b.x0) / 2, y: Math.max(a.h, b.h) / 2 + 1.4 + (k * KS) / 2, z: (k * KS) / 2 });
+
 function step(title, short, sec) {
   cur = { step: STEPS.length, sub: null };
   const s = { title, short, sec, inKeys: [], html: '' };
@@ -247,6 +300,7 @@ X = tin.x1 + G;
 const h1 = 224 - 3 + 1;
 const c1r = tensor('c1r', { c: 32, hw: h1, color: COL.conv, x: X, name: '卷積結果' });
 conn(tin, c1r, COL.conv, 'Conv 3×3 ×32 · ReLU');
+kernel(tin, c1r, 3, 32, COL.conv, above(tin, c1r, 3));
 X = c1r.x1 + G;
 const c1 = tensor('c1', { c: 32, hw: Math.floor(h1 / 2), color: COL.pool, x: X, name: '縮小後', level: 'major' });
 conn(c1r, c1, COL.pool, 'Max Pool 2×2');
@@ -254,6 +308,7 @@ const pc1 = P.conv(3, 3, 32); total += pc1;
 s.out = c1;
 s.html = `<p>32 個 3×3 卷積核掃過照片，每個核產生一張特徵圖；接著每 2×2 格留最大值，寬高減半。</p>
   ${eq('Conv 寬高', `224 − 3 + 1 = <b>222</b>`, '3×3 的窗格沒有補邊，左右各少 1 格')}
+  ${eq('卷積核', `3×3×<b>3</b>，共 <b>32</b> 個`, '核的深度 = 輸入張數；核的個數 = 輸出張數')}
   ${eq('Conv 通道', `3 → <b>32</b>`, '一個卷積核 = 一張特徵圖')}
   ${eq('參數', `3·3·3·32 + 32 = <b>${fmt(pc1)}</b>`, check(pc1, 'conv1'))}
   ${eq('ReLU', '負的變 0，形狀不變')}
@@ -274,12 +329,15 @@ function idBlock(n, inp, mid, out, r, key, bn) {
   sub('a'); X = inp.x1 + G;
   const a = tensor(`id${n}a`, { c: mid, hw, color: COL.id, x: X, name: '1×1 卷積' });
   conn(inp, a, COL.id, `1×1 卷積 ×${mid}`);
+  kernel(inp, a, 1, mid, COL.id, above(inp, a, 1));
   sub('b'); X = a.x1 + G;
   const b = tensor(`id${n}b`, { c: mid, hw, color: COL.id, x: X, name: '3×3 卷積' });
   conn(a, b, COL.id, `3×3 卷積 ×${mid}`);
+  kernel(a, b, 3, mid, COL.id, above(a, b, 3));
   sub('c'); X = b.x1 + G;
   const I = tensor(`id${n}I`, { c: out, hw, color: COL.id, x: X, name: 'I' });
   conn(b, I, COL.id, `1×1 卷積 ×${out}`);
+  kernel(b, I, 1, out, COL.id, above(b, I, 1));
 
   sub('sq');
   const sv = tensor(`id${n}s`, { c: out, color: COL.se, x: I.x1 + G * 0.7, y: ySE, name: 's 每個通道的平均' });
@@ -302,6 +360,7 @@ function idBlock(n, inp, mid, out, r, key, bn) {
   const bx = inp.x1 + G * 0.45;
   link([[inp.x1, 0, 0], [bx, 0, 0], [bx, yCut, 0], [sc.x0, yCut, 0]], COL.cut);
   op(`1×1 卷積 ×${out}`, [(bx + sc.x0) / 2, yCut - h / 2 - 0.1, 0], COL.cut);
+  kernel(inp, sc, 1, out, COL.cut, { cx: sc.cx, y: yCut - h / 2 - 1.6 - KS / 2, z: KS / 2 });
 
   sub('add');
   const ax = It.x1 + G;
@@ -352,6 +411,7 @@ function stageDown(n, prev, prevCat, k) {
   const hc = prev.hw - 2, hp = Math.floor(hc / 2), hw = hp + 1, cc = prevCat.c;
   const cv = tensor(`c${n}r`, { c: k, hw: hc, color: COL.conv, x: X, name: '卷積結果' });
   conn(prev, cv, COL.conv, `Conv 3×3 ×${k} · ReLU`);
+  kernel(prev, cv, 3, k, COL.conv, above(prev, cv, 3));
   X = cv.x1 + G;
   const pl = tensor(`p${n}`, { c: k, hw: hp, color: COL.pool, x: X, name: 'Max Pool' });
   conn(cv, pl, COL.pool, 'Max Pool 2×2');
@@ -359,7 +419,7 @@ function stageDown(n, prev, prevCat, k) {
   const own = tensor(`cat${n}a`, { c: k, hw, color: COL.pool, x: X, name: false, fill: 0.55 });
   const car = tensor(`cat${n}b`, { c: cc, hw, color: COL.carry, x: own.x1, name: false, fill: 0.55 });
   conn(pl, own, COL.pool, '補 1 列 1 行');
-  const cat = { key: `cat${n}`, x0: own.x0, x1: car.x1, cx: (own.x0 + car.x1) / 2, y: 0, z: 0, h: own.h, c: k + cc, hw, items: [...own.items, ...car.items] };
+  const cat = { key: `cat${n}`, x0: own.x0, x1: car.x1, cx: (own.x0 + car.x1) / 2, len: car.x1 - own.x0, y: 0, z: 0, h: own.h, c: k + cc, hw, items: [...own.items, ...car.items] };
   cat.label = label(`<b>合併：${k} + ${cc}</b><i>${shp(cat)}</i>`, [cat.cx, own.h / 2 + 0.15, 0], 'major');
   T[cat.key] = cat;
 
@@ -376,6 +436,7 @@ function stageDown(n, prev, prevCat, k) {
   st.out = cat;
   st.html = `<p>主線先做 Conv 和 Max Pool；同時把上一段合併後的 ${prevCat.c} 張圖也縮小一半帶過來（藍綠色），兩疊疊在一起。</p>
     ${eq('Conv 寬高', `${prev.hw} − 3 + 1 = <b>${hc}</b>`)}
+    ${eq('卷積核', `3×3×<b>${prev.c}</b>，共 <b>${k}</b> 個`, '核的深度 = 輸入張數；核的個數 = 輸出張數')}
     ${eq('Conv 通道', `${prev.c} → <b>${k}</b>`)}
     ${eq('參數', `3·3·${prev.c}·${k} + ${k} = <b>${fmt(pcv)}</b>`, check(pcv, 'conv' + n))}
     ${eq('Max Pool', `⌊${hc} ÷ 2⌋ = <b>${hp}</b>`)}
@@ -450,12 +511,15 @@ grid.position.set(span / 2, -14, 0);
 scene.add(grid);
 
 /* ---------- 聚焦、淡化、鏡頭飛行 ---------- */
-let focus = { step: null, sub: null }, showLabels = true, tween = null;
+let focus = { step: null, sub: null }, showLabels = true, showKernels = false, tween = null;
+// 卷積核只在打開時、而且只畫目前這一步（Identity Block 裡只畫點到的那一列）
+const kernelOn = (it, st, sb) => showKernels && st != null && it.step === st && (!STEPS[st].isId || it.sub === sb);
 function inItems(st) { return st == null ? [] : STEPS[st].inKeys.flatMap((k) => T[k].items); }
 function apply() {
   const { step: st, sub: sb } = focus, ins = new Set(inItems(st));
   const inLabels = new Set(st == null ? [] : STEPS[st].inKeys.map((k) => T[k].label));
   for (const it of items) {
+    if (it.kind === 'kernel') { it.obj.visible = kernelOn(it, st, sb); continue; }
     let f = 1;
     if (st != null) {
       if (it.step === st) f = !sb || it.sub === sb ? 1 : it.kind === 'frame' ? 0.6 : 0.28;
@@ -467,6 +531,7 @@ function apply() {
     let v, o = 1;
     if (l.level === 'header') v = true;
     else if (st == null) v = l.level === 'major';
+    else if (l.level === 'kern') v = kernelOn(l, st, sb);
     else if (l.step === st) { v = true; if (sb && l.sub !== sb && l.sub != null) o = 0.35; }
     else if (inLabels.has(l)) { v = true; o = 0.7; }
     else v = false;
@@ -478,7 +543,7 @@ function apply() {
 }
 function boxOf(filter) {
   const box = new THREE.Box3();
-  for (const it of items) if (filter(it) && it.kind !== 'link') box.expandByObject(it.obj);
+  for (const it of items) if (filter(it) && it.kind !== 'link' && it.obj.visible) box.expandByObject(it.obj);
   return box;
 }
 function flyTo(box, dir = new THREE.Vector3(0.5, 0.42, 1)) {
@@ -556,6 +621,7 @@ addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
 addEventListener('blur', () => keys.clear());
 document.getElementById('allBtn').onclick = () => go(null);
 document.getElementById('playBtn').onclick = () => play(!playTimer);
+document.getElementById('kerBtn').onclick = (e) => { showKernels = !showKernels; e.target.classList.toggle('on', showKernels); apply(); };
 document.getElementById('lblBtn').onclick = (e) => { showLabels = !showLabels; e.target.classList.toggle('on', showLabels); apply(); };
 controls.addEventListener('start', () => { tween = null; });
 

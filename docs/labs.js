@@ -25,7 +25,7 @@
 
   /** 第 10 頁的兩層 FC：4 → 2 → 4 共 10 個節點。數字和投影片用的是同一組（seDemo、T₁、T₂） */
   const { seDemo, NAMES, T1, T2, SYM } = window.PAPER;
-  const HID = '#3c5576', NEG = '#e07b28';
+  const HID = '#3c5576';
   function fcDemo(lesion = 1) {
     const d = seDemo(lesion);
     d.u = T2.map((w) => w[0] * d.h[0] + w[1] * d.h[1]);
@@ -36,9 +36,9 @@
     const X = [70, 223, 376], Y4 = [40, 110, 180, 250], Y2 = [110, 180], R = 21;
     const on = (layer, to) => !sel || sel === `${layer}${to}`;
     const edge = (x1, y1, x2, y2, w, lit, t) => {
-      const zero = w === 0, c = zero ? '#9aa6b8' : w > 0 ? HID : NEG, op = lit ? 1 : 0.12;
+      const zero = w === 0, c = zero ? '#9aa6b8' : HID, op = lit ? 1 : 0.12;
       const lx = x1 + (x2 - x1) * t, ly = y1 + (y2 - y1) * t;
-      return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}" stroke-width="${zero ? 1.2 : 1 + Math.abs(w) * 0.9}" ${zero ? 'stroke-dasharray="2 4"' : w < 0 ? 'stroke-dasharray="7 4"' : ''} opacity="${op}"/>
+      return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}" stroke-width="${zero ? 1.2 : 1 + Math.abs(w) * 0.9}" ${zero ? 'stroke-dasharray="2 4"' : ''} opacity="${op}"/>
         <g opacity="${op}"><rect x="${lx - 13}" y="${ly - 9}" width="26" height="17" rx="4" fill="#fff" stroke="${c}" stroke-width=".8"/><text x="${lx}" y="${ly + 4}" text-anchor="middle" font-size="12" font-weight="700" fill="${c}">${w}</text></g>`;
     };
     const node = (x, y, v, c, id) => {
@@ -57,7 +57,7 @@
     g += `<text x="${(X[0] + X[1]) / 2}" y="14" text-anchor="middle" font-size="14" font-weight="800" fill="#20314e">T₁：4 → 2</text><text x="${(X[1] + X[2]) / 2}" y="14" text-anchor="middle" font-size="14" font-weight="800" fill="#20314e">T₂：2 → 4</text>`;
     return `<svg viewBox="0 0 446 312" width="100%" style="display:block;margin:6px 0 10px;overflow:visible">${g}</svg>`;
   }
-  const fcLegend = `<p style="font-size:13px;color:#60708a">線越粗，權重的絕對值越大。<span style="color:${HID}">實線</span>是正的，<span style="color:${NEG}">虛線</span>是負的，<span style="color:#9aa6b8">點線</span>是 0：還是有連，只是這個例子的權重剛好是 0。</p>`;
+  const fcLegend = `<p style="font-size:13px;color:#60708a">線上的數字是權重，線越粗，權重的絕對值越大。<span style="color:#9aa6b8">點線</span>是 0：還是有連，只是這個例子的權重剛好是 0。</p>`;
   function fcFormula(d, id) {
     if (!id) return '<p>點中間或右邊的節點，看它是怎麼算出來的。</p>';
     const k = +id[1], neg = (x) => (x < 0 ? `(${x})` : x);
