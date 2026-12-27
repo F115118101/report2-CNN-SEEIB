@@ -575,7 +575,7 @@ function stageDown(n, prev, prevCat, k) {
   X = pl.x1 + G;
   const own = tensor(`cat${n}a`, { c: k, hw, color: COL.pool, x: X, name: false, fill: 0.55 });
   const car = tensor(`cat${n}b`, { c: cc, hw, color: COL.carry, x: own.x1, name: false, fill: 0.55 });
-  conn(pl, own, COL.pool, '補 1 列 1 行');
+  conn(pl, own, COL.pool, '補 0：上、左各 1 排');
   const cat = { key: `cat${n}`, x0: own.x0, x1: car.x1, cx: (own.x0 + car.x1) / 2, len: car.x1 - own.x0, y: 0, z: 0, h: own.h, c: k + cc, hw, items: [...own.items, ...car.items] };
   cat.label = label(`<b>合併：${k} + ${cc}</b><i>${shp(cat)}</i>`, [cat.cx, own.h / 2 + 0.15, 0], 'major');
   T[cat.key] = cat;
@@ -597,7 +597,7 @@ function stageDown(n, prev, prevCat, k) {
     ${eq('Conv 通道', `${prev.c} → <b>${k}</b>`)}
     ${eq('參數', `3·3·${prev.c}·${k} + ${k} = <b>${fmt(pcv)}</b>`, check(pcv, 'conv' + n))}
     ${eq('Max Pool', `⌊${hc} ÷ 2⌋ = <b>${hp}</b>`)}
-    ${eq('補邊', `${hp} + 1 = <b>${hw}</b>`, `論文 Table 2 的輸出是 ${hw}×${hw}，但沒寫怎麼從 ${hp} 變 ${hw}；這裡上面、左邊各補 1 列`)}
+    ${eq('補 0', `${hp} + 1 = <b>${hw}</b>`, `論文 Table 2 在 MaxPool 後面寫了 ZeroPadding (1,0), (1,0)：上面補 1 列、左邊補 1 行，全部是 0。補完才和帶過來的 ${hw}×${hw} 一樣大`)}
     ${eq('帶過來', `${shp(prevCat)} → ⌊${prevCat.hw} ÷ 2⌋ = <b>${hcar}</b> → ${hcar}×${hcar}×${cc}`)}
     ${eq('合併', `通道 ${k} + ${cc} = <b>${k + cc}</b> → <b>${shp(cat)}</b>`, '寬高一樣才能疊；參數 0')}
     ${eq('數字個數', `${fmt(vals(prev))} → <b>${fmt(vals(cat))}</b>`)}`;
