@@ -1,0 +1,18 @@
+{
+  "split": "leaf",
+  "seed": 42,
+  "variant": "se",
+  "accuracy": 0.9932492449813466,
+  "precision": 0.9909822437423982,
+  "recall": 0.9918218813093734,
+  "f1": 0.9913437860849281,
+  "wrong": 38,
+  "n_test": 5629,
+  "known_accuracy": 0.9959436888570747,
+  "known_wrong": 17,
+  "known_n": 4191,
+  "best_epoch": 49,
+  "best_val_acc": 0.9939534056553441,
+  "epochs": 50,
+  "train_hours": 1.5676388888888888
+}

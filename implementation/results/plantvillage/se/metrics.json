@@ -1,0 +1,16 @@
+{
+  "variant": "se",
+  "accuracy": 0.9974222058552753,
+  "precision": 0.9973981919725247,
+  "recall": 0.9956388918687886,
+  "f1": 0.99646989773404,
+  "wrong": 14,
+  "n_test": 5431,
+  "best_epoch": 27,
+  "best_val_acc": 0.9983425414364641,
+  "epochs": 50,
+  "params": 3340194,
+  "latency_ms": 7.248935500001608,
+  "device": "Tesla T4",
+  "train_hours": 1.5601666666666667
+}

@@ -5,6 +5,7 @@
 ## 看簡報
 
 直接用瀏覽器開 `docs/index.html`，或執行 `node serve.mjs` 後開 http://127.0.0.1:4174。
+實作報告的簡報是 `docs/implementation.html`（http://127.0.0.1:4174/implementation.html），也可以從論文簡報下方的「實作簡報」進入。
 換頁：← →、滑鼠滾輪、拖曳下方進度條。有 ⓘ 的卡片可以點開延伸教材。
 
 | 檔案 | 用途 |
@@ -13,12 +14,24 @@
 | `CNN_SEEIB_論文介紹_第1-18頁_講稿與QA.pdf` | 這次報告的逐頁講稿、預期問題與措辭提醒 |
 | `docs/slides.js` | 18 頁投影片的內容（改文字從這裡改） |
 | `docs/labs.js` | Learning Lab 延伸教材 |
+| `docs/implementation.html`、`impl-slides.js`、`impl-labs.js` | 13 頁實作簡報：外框、投影片內容、延伸教材 |
 | `docs/arch3d.html` | 3D 架構圖（three.js）：逐步看形狀、數字個數、參數量怎麼變，可自由飛行；需要網路載入 three.js |
-| `docs/assets/` | 論文原圖 |
+| `docs/assets/` | 論文原圖；`impl/` 是實作簡報的照片與熱力圖 |
 | `implementation/model.py` | 用 PyTorch 還原模型，逐層核對參數量（需要 PyTorch） |
+| `implementation/train_cnn_seeib.ipynb` | 訓練、測試、畫圖；Colab 和本機都能跑，斷線後重新執行全部儲存格即可續跑 |
+| `implementation/extra_experiments.ipynb` | 補充實驗：照葉片切分、換種子、Grad-CAM（A 和 Grad-CAM 已跑完，換種子沒跑） |
+| `implementation/analyze_results.py` | 分析訓練結果（信賴區間、SE 差距、同葉比例） |
+| `implementation/analyze_leaf.py` | 分析照葉片切分的結果 |
+| `implementation/export_slides.py` | 產生實作簡報的曲線資料 `docs/impl-data.js` 和圖片 |
+| `implementation/results/plantvillage/` | Colab 訓練結果，原始 zip 在 `raw/` |
+| `implementation/results/plantvillage_leaf/` | 照葉片切分的訓練結果與 Grad-CAM |
+| `實作簡報_報告準備.md` | 實作報告的準備：數字、措辭、預期問題 |
 | `paper/paper.pdf` | 論文 PDF |
 
 ## 進度
 
 - 已完成：還原架構，13 個部分的參數量和 Table 2 完全一致（總數 3,340,194）。論文沒寫 SE 縮減比例，反推為 r = 16。
-- 目前簡報只講論文，上面的準確率都是論文的數字；實作結果留到下一次報告。
+- 已完成：訓練用的 notebook（有 SE 和沒有 SE 兩個版本）。
+- 已完成：Colab 正式訓練，測試準確率有 SE 99.74%、沒有 SE 99.69%（論文 99.79%）。
+- 已完成：照葉片切分重新訓練，測試準確率有 SE 99.32%、沒有 SE 98.92%。
+- 已完成：實作簡報 13 頁。論文簡報（`index.html`）裡的準確率都是論文的數字，我們的結果在實作簡報。

@@ -15,3 +15,8 @@ node_modules/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Dataset, training outputs and checkpoints (large)
+implementation/data/
+implementation/runs/
+.ipynb_checkpoints/
