@@ -20,6 +20,7 @@
 | `implementation/model.py` | 用 PyTorch 還原模型，逐層核對參數量（需要 PyTorch） |
 | `implementation/train_cnn_seeib.ipynb` | 訓練、測試、畫圖；Colab 和本機都能跑，斷線後重新執行全部儲存格即可續跑 |
 | `implementation/extra_experiments.ipynb` | 補充實驗：照葉片切分、換種子、Grad-CAM（A 和 Grad-CAM 已跑完，換種子沒跑） |
+| `implementation/cv_ablation.ipynb` | 交叉驗證與消融：照葉片切 5 折，比較原版、沒有 SE、少一段、多一段；三人分工，支援續跑與合併 |
 | `implementation/analyze_results.py` | 分析訓練結果（信賴區間、SE 差距、同葉比例） |
 | `implementation/analyze_leaf.py` | 分析照葉片切分的結果 |
 | `implementation/export_slides.py` | 產生實作簡報的曲線資料 `docs/impl-data.js` 和圖片 |
@@ -35,3 +36,4 @@
 - 已完成：Colab 正式訓練，測試準確率有 SE 99.74%、沒有 SE 99.69%（論文 99.79%）。
 - 已完成：照葉片切分重新訓練，測試準確率有 SE 99.32%、沒有 SE 98.92%。
 - 已完成：實作簡報 13 頁。論文簡報（`index.html`）裡的準確率都是論文的數字，我們的結果在實作簡報。
+- 進行中：5 折交叉驗證與消融實驗（`cv_ablation.ipynb`），共 20 次訓練，分三份跑。
