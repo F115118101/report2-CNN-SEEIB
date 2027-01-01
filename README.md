@@ -11,8 +11,7 @@
 | 檔案 | 用途 |
 | :--- | :--- |
 | `論文講解.md` | 論文內容與技術的文字講解 |
-| `CNN_SEEIB_論文介紹_第1-18頁_講稿與QA.pdf` | 這次報告的逐頁講稿、預期問題與措辭提醒 |
-| `CNN_SEEIB_實作簡報_第1-16頁_講稿與QA.md`、`.pdf` | 實作報告的逐頁講稿、預期問題與措辭提醒 |
+| `CNN_SEEIB_實作簡報_第1-16頁_講稿與QA.pdf` | 實作報告的逐頁講稿、預期問題與措辭提醒 |
 | `docs/slides.js` | 18 頁投影片的內容（改文字從這裡改） |
 | `docs/labs.js` | Learning Lab 延伸教材 |
 | `docs/implementation.html`、`impl-slides.js`、`impl-labs.js` | 16 頁實作簡報：外框、投影片內容、延伸教材 |
