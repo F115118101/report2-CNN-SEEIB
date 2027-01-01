@@ -19,4 +19,8 @@ desktop.ini
 # Dataset, training outputs and checkpoints (large)
 implementation/data/
 implementation/runs/
+implementation/runs_cv/
+implementation/incoming/
+implementation/exports/
+drive-download-*.zip
 .ipynb_checkpoints/
